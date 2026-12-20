@@ -106,13 +106,13 @@ export const nexrenderOperations: INodeProperties[] = [
             {
                 name: 'Cancel',
                 value: 'cancel',
-                description: 'Cancel a queued or pending job',
+                description: 'Cancel a job, including a running isolated script job',
                 action: 'Cancel job',
             },
             {
                 name: 'Cancel Many',
                 value: 'cancelMany',
-                description: 'Cancel multiple queued or pending jobs',
+                description: 'Cancel multiple jobs, including running isolated script jobs',
                 action: 'Cancel many jobs',
             },
             {
@@ -138,6 +138,12 @@ export const nexrenderOperations: INodeProperties[] = [
                 value: 'getLogs',
                 description: 'Get the stored render log for a job',
                 action: 'Get job logs',
+            },
+            {
+                name: 'Get Scripting Capabilities',
+                value: 'getScriptingCapabilities',
+                description: 'Check available scripting operations for a renderer',
+                action: 'Get scripting capabilities',
             },
             {
                 name: 'List',
@@ -292,7 +298,7 @@ const templateFields: INodeProperties[] = [
         name: 'body',
         type: 'json',
         default: '{"type":"aep","displayName":"My Template"}',
-        description: 'Template payload. The display name can be at most 255 characters.',
+        description: 'Template payload. The display name can be at most 255 characters. Lottie uploads with embedded formulas need scripting access for processing and thumbnail generation.',
         displayOptions: {
             show: {
                 resource: ['template'],
@@ -335,6 +341,18 @@ const templatePaginationFields: INodeProperties[] = [
 ];
 
 const jobFields: INodeProperties[] = [
+    {
+        displayName: 'Renderer',
+        name: 'scriptingBackend',
+        type: 'options',
+        options: [
+            { name: 'After Effects', value: 'ae' },
+            { name: 'Lottie', value: 'lottie' },
+        ],
+        default: 'ae',
+        displayOptions: { show: { resource: ['job'], operation: ['getScriptingCapabilities'] } },
+        description: 'Renderer to check before submitting a script asset or a Lottie input with embedded expressions',
+    },
     {
         displayName: 'ID',
         name: 'jobId',
@@ -397,7 +415,7 @@ const jobFields: INodeProperties[] = [
         name: 'body',
         type: 'json',
         default: '{"template":{"id":"01ARZ3NDEKTSV4RRFFQ69G5FAV","composition":"Main"},"assets":[]}',
-        description: 'Job creation payload. Point the template at an uploaded template by its ID, or at a template URL with template.src and template.name. settings.type can be video, image, aep or lottie.',
+        description: 'Use an uploaded template ID or template.src. A URL needs template.name for After Effects or settings.engine lottie for Lottie. Embedded Lottie expressions require scripting access even when there is no script asset. For scripted edits, add a script asset with src and optional parameters and digest. The output type lottie selects Bodymovin export.',
         displayOptions: {
             show: {
                 resource: ['job'],
