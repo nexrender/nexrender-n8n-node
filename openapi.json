@@ -127,7 +127,29 @@
           },
           "layerName": {
             "type": "string",
-            "description": "Target layer name in the After Effects composition where this asset will be applied"
+            "description": "Name of the target layer. For Lottie time-based media, use one root layer name or index. Audio without either selector plays on the composition timeline."
+          },
+          "layerIndex": {
+            "type": "integer",
+            "description": "Lottie layer index (ind). For media this selects one root layer instead of layerName."
+          },
+          "trimStartMs": { "type": "integer", "minimum": 0, "maximum": 3600000, "description": "Start of the Lottie source clip in milliseconds." },
+          "trimEndMs": { "type": "integer", "minimum": 1, "maximum": 3600000, "description": "Exclusive source end in milliseconds. Must exceed trimStartMs." },
+          "offsetMs": { "type": "integer", "minimum": -3600000, "maximum": 3600000, "description": "Delay from the layer start time (st, falling back to ip) or composition start. Negative values advance the clip." },
+          "loop": { "type": "boolean", "description": "Repeat the trimmed Lottie clip. Requires trimEndMs." },
+          "fit": { "type": "string", "enum": ["cover", "contain"], "description": "Fit video inside the Lottie image slot. Defaults to cover." },
+          "audio": { "type": "boolean", "description": "Include the Lottie video soundtrack. Muted by default." },
+          "volume": { "type": "number", "minimum": 0, "maximum": 4, "description": "Linear multiplier for a Lottie audio track. Defaults to 1. Video requires audio enabled." },
+          "composition": {
+            "type": "string",
+            "description": "Name of the composition whose layer the asset changes. Without it, matching layers in every composition are changed."
+          },
+          "property": {
+            "type": "string",
+            "description": "For `data` assets: the layer property to set, for example `Source Text` or `Color`."
+          },
+          "value": {
+            "description": "For `text`, `data` and `essential` assets: the value to set, such as a string, a number or an RGB array from 0 to 1."
           },
           "name": {
             "type": "string",
@@ -241,7 +263,7 @@
               },
               "engine": {
                 "type": "string",
-                "enum": ["ae2025", "ae2026"],
+                "enum": ["ae2025", "ae2026", "ae2027"],
                 "default": "ae2026",
                 "description": "After Effects render engine version for the child job"
               },
@@ -302,7 +324,7 @@
           "assets": {
             "type": "array",
             "items": {
-              "oneOf": [{ "$ref": "#/components/schemas/JobAsset" }, { "$ref": "#/components/schemas/ScriptAsset" }]
+              "oneOf": [{ "$ref": "#/components/schemas/JobAsset" }, { "$ref": "#/components/schemas/ScriptAsset" }, { "$ref": "#/components/schemas/JobAssetNested" }]
             },
             "description": "Assets to inject into the child job"
           },
@@ -330,7 +352,7 @@
               },
               "engine": {
                 "type": "string",
-                "enum": ["ae2025", "ae2026"],
+                "enum": ["ae2025", "ae2026", "ae2027"],
                 "default": "ae2026",
                 "description": "After Effects render engine version for the child job"
               },
@@ -615,8 +637,8 @@
               },
               "engine": {
                 "type": "string",
-                "enum": ["ae2025", "ae2026", "lottie"],
-                "description": "Choose an After Effects version (ae2026 by default) or lottie to render a Lottie template (.json, .zip or .lottie). A Lottie template.src requires lottie and team access to Lottie rendering. Lottie accepts data, text, image and script assets with video or image settings. Scripts also require team scripting permission."
+                "enum": ["ae2025", "ae2026", "ae2027", "lottie"],
+                "description": "Choose an After Effects version (ae2026 by default, ae2027 only on Workers advertising that installation) or lottie to render a Lottie template (.json, .zip or .lottie). A Lottie template.src requires lottie and team access to Lottie rendering. Lottie accepts data, text, image, video, audio and script assets. Audio requires video output. Scripts also require team scripting permission."
               },
               "multiFrame": {
                 "type": "boolean",
