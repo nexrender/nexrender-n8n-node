@@ -34,18 +34,22 @@ export class Nexrender implements INodeType {
         const items = this.getInputData();
         const results: INodeExecutionData[] = [];
 
+        const scriptingErrors = new Set([
+            'SCRIPTING_DISABLED', 'SCRIPT_INTEGRITY', 'INVALID_SCRIPT',
+            'SCRIPTING_UNSUPPORTED', 'SCRIPTING_POLICY_CHANGED', 'SCRIPTING_UNAVAILABLE',
+            'LOTTIE_RENDER_DISABLED', 'LOTTIE_RENDER_UNAVAILABLE',
+        ]);
         // Extract a concise API error message, preferring a returned `error` field when present
-        const getApiErrorMessage = (err: unknown): string => {
+        const getApiError = (err: unknown): { error: string; errorCode?: string } => {
             const e: any = err as any;
             const safeParse = (s: string) => {
                 try { return JSON.parse(s); } catch { return undefined; }
             };
-            const fromBody = (body: unknown) => {
-                if (!body) return undefined;
-                const obj = typeof body === 'string' ? safeParse(body) ?? { message: body } : body;
+            const fromBody = (obj: unknown) => {
                 if (obj && typeof obj === 'object') {
                     const msg = (obj as any).error || (obj as any).message || (obj as any).detail;
                     if (typeof msg === 'string' && msg.trim().length) return msg;
+                    if (scriptingErrors.has((obj as any).errorCode)) return undefined;
                     try { return JSON.stringify(obj); } catch { /* noop */ }
                 }
                 return undefined;
@@ -58,10 +62,14 @@ export class Nexrender implements INodeType {
                 e?.error,
                 e?.cause?.response?.data,
                 e?.cause?.response?.body,
-            ];
+            ].map(body => typeof body === 'string' ? safeParse(body) ?? { message: body } : body);
             let msg = bodies.map(fromBody).find((m) => typeof m === 'string');
             if (!msg) msg = e?.message || 'Request failed';
-            return status ? `HTTP ${status}: ${msg}` : String(msg);
+            const error = status ? `HTTP ${status}: ${msg}` : String(msg);
+            // Expose only the server's identifier, without the request or transport details.
+            const errorCode = bodies.map(body => body?.errorCode)
+                .find(code => scriptingErrors.has(code));
+            return errorCode ? { error, errorCode } : { error };
         };
 
         const parseBodyParameter = (bodyParam: unknown) =>
@@ -79,6 +87,19 @@ export class Nexrender implements INodeType {
 
 
             try {
+                if (resource === 'job' && operation === 'getScriptingCapabilities') {
+                    const backend = this.getNodeParameter('scriptingBackend', i) as string;
+                    if (backend !== 'ae' && backend !== 'lottie') {
+                        throw new NodeOperationError(this.getNode(), 'Choose After Effects or Lottie', { itemIndex: i });
+                    }
+                    const body = await this.helpers.httpRequestWithAuthentication.call(this, 'nexrenderApi', {
+                        method: 'GET', url: '/scripting/capabilities', baseURL, qs: { backend },
+                        json: true, headers: { Accept: 'application/json' },
+                    });
+                    results.push({ json: body, pairedItem: { item: i } });
+                    continue;
+                }
+
                 if (resource === 'job' && operation === 'get') {
                     const jobId = this.getNodeParameter('jobId', i) as string;
                     const waitUntilDone = this.getNodeParameter('waitUntilDone', i, false) as boolean;
@@ -480,11 +501,11 @@ export class Nexrender implements INodeType {
 
                 throw new NodeOperationError(this.getNode(), `Operation not implemented: ${resource}.${operation}`, { itemIndex: i });
             } catch (error) {
-                const message = getApiErrorMessage(error);
+                const detail = getApiError(error);
                 if (this.continueOnFail()) {
-                        results.push({ json: { error: message }, pairedItem: { item: i } });
+                    results.push({ json: detail, pairedItem: { item: i } });
                 } else {
-                    throw new NodeOperationError(this.getNode(), message, { itemIndex: i });
+                    throw new NodeOperationError(this.getNode(), detail.error, { itemIndex: i });
                 }
             }
         }
